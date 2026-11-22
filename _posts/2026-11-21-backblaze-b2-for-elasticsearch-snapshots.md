@@ -111,7 +111,25 @@ I ran the same test against AWS S3 from the same cluster. It registered with def
 
 Before 9.2, B2 was as safe as S3 because neither had this check. If you upgrade a cluster that already has a B2 repository, you can still list and restore your existing snapshots. So you can still use B2 as an Elasticsearch snapshot repository, with a catch. Taking new ones means turning on the unsafe setting and going back to the old behavior. That setting only exists from 9.2.3 onward and it's already deprecated. Elastic's [guidance for S3-compatible storage](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/s3-repository#repository-s3-compatible-services) says options like it aren't supported past the current major version. Unless Backblaze implements conditional writes, there isn't much of a path forward for B2 once that setting is gone.
 
-I should mention that everything here is geared towards self-managed clusters. If you try it on Elastic Cloud Hosted, expect the client settings to be refused as "not allowed" since it only [supports](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/elastic-cloud-hosted) AWS S3, Google Cloud Storage and Azure. A custom plugin might get around that if your subscription level allows uploading one but that's a bit out of scope for today.
+I should mention that everything here is geared towards self-managed clusters. Elastic Cloud Hosted only [supports](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/elastic-cloud-hosted) AWS S3, Google Cloud Storage and Azure and refuses the client settings as "not allowed". I did get B2 working there by putting them in the repository settings instead:
+
+```json
+PUT _snapshot/b2
+{
+  "type": "s3",
+  "settings": {
+    "client": "b2",
+    "bucket": "my-bucket",
+    "base_path": "snapshots",
+    "endpoint": "https://s3.us-west-004.backblazeb2.com",
+    "region": "us-west-004",
+    "path_style_access": true,
+    "unsafely_incompatible_with_s3_conditional_writes": true
+  }
+}
+```
+
+The credentials still go in the deployment's keystore. Elastic marks that approach as [deprecated](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/s3-repository-settings) too.
 
 I simulated the damage above. It isn't a picture of real-world usage and S3 repositories ran this way for years. You're just missing a safety check that has since become standard.
 If Backblaze ever decides to support the header, I'll definitely be digging into this more.
